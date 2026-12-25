@@ -1,0 +1,124 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>Linha de Frente</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#2f4a2a;font:16px system-ui,sans-serif;color:#2b2016;overflow:hidden;touch-action:none}
+canvas{position:fixed;inset:0;display:block}
+#hud{position:fixed;top:6px;left:6px;right:6px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+.p{background:#fdf1d3;border:2px solid #8a5a2b;border-radius:10px;padding:5px 9px;font-weight:700}
+#bar{position:fixed;bottom:6px;left:6px;right:6px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+button{font:700 15px system-ui;background:#5a9e3a;color:#fff;border:2px solid #2f6420;border-radius:10px;padding:10px 12px;cursor:pointer}
+#msg{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);max-width:92vw;text-align:center;display:none}
+dialog{border:3px solid #8a5a2b;border-radius:14px;background:#fdf1d3;width:min(440px,94vw);max-height:90vh;overflow:auto}
+dialog button{display:block;width:100%;margin-top:8px}textarea{width:100%;height:180px}
+</style></head><body>
+<canvas id="c"></canvas><div id="hud"></div><div id="msg" class="p"></div>
+<div id="bar"><button id="bF">🌾 Foice</button><button id="bQ">📚 Desafio (+energia)</button><button id="bP">📋 Pedidos</button><button id="bO">🏗️ Obras</button><button id="bProf">👩‍🏫 Professor</button><button id="bArt">🖼️ Carregar artes</button><input id="files" type="file" accept="image/*" multiple hidden></div>
+<dialog id="d"></dialog>
+<script>
+const W=1600,H=900,$=s=>document.querySelector(s),cv=$('#c'),g=cv.getContext('2d');
+const NAMES=['mapa','aluno_parado','aluno_anda1','aluno_anda2','aluno_acao','professora','galinha','canteiro','milho','arvore','mato','pedra','mural','escola_ruina','escola','biblioteca_ruina','biblioteca','praca_ruina','praca','foice','moeda','selecao','nevoa'];
+const img={};
+function key(name,src){const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);
+ if(name!=='mapa'){try{const d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let k=0;k<a.length;k+=4){const m=Math.min(a[k],a[k+2])-a[k+1];if(m>60)a[k+3]=Math.max(0,255-(m-60)*4)}x.putImageData(d,0,0)}catch(e){img[name]=i;return}}img[name]=c};i.src=src}
+NAMES.forEach(n=>key(n,'arte/'+n+'.png'));
+$('#bArt').onclick=()=>$('#files').click();
+$('#files').onchange=e=>{let ok=0;for(const f of e.target.files){const n=f.name.toLowerCase().replace(/\.\w+$/,'');if(NAMES.includes(n)){const r=new FileReader();r.onload=()=>key(n,r.result);r.readAsDataURL(f);ok++}}say(ok+' artes carregadas. Os nomes devem ser iguais aos da lista.')};
+
+const DEF=`Matemática;Quanto é 7 x 8?;56;54;64;Some 7 oito vezes.
+Matemática;Metade de 90 é:;45;40;50;Divida por 2.
+Matemática;Um quadrado tem quantos lados?;4;3;5;Conte os cantos.
+Matemática;3 dúzias de ovos são:;36;30;33;Uma dúzia são 12.
+Português;Qual é o plural de "pão"?;pães;pãos;pões;Pense em "cães".
+Português;Qual palavra é um verbo?;correr;bonito;casa;Verbo indica ação.
+Português;Antônimo de "alegre":;triste;contente;feliz;É o contrário.
+Ciências;As plantas produzem seu alimento pela:;fotossíntese;digestão;evaporação;Precisa de luz.
+Ciências;Água virando vapor é:;evaporação;fusão;condensação;Acontece ao ferver.
+Ciências;Qual animal é um mamífero?;baleia;sardinha;galinha;Ele mama quando filhote.
+Geografia;A capital do Ceará é:;Fortaleza;Recife;Natal;Fica no litoral.
+Geografia;O Ceará fica em qual região?;Nordeste;Norte;Sudeste;Vizinho do Piauí.
+História;Quem escreveu a carta sobre a chegada ao Brasil em 1500?;Pero Vaz de Caminha;Dom Pedro II;Tiradentes;Era o escrivão da frota.
+Convivência;Um colega está sendo zoado. O melhor é:;apoiar e avisar um adulto;rir junto;filmar;Proteja sem brigar.`;
+const fresh=()=>({en:30,coin:0,star:0,milho:0,ovo:0,mad:0,ped:0,built:[],gone:[],plots:[0,0,0,0,0,0],hen:0});
+let S=fresh(),QS=DEF;
+try{S=Object.assign(S,JSON.parse(localStorage.ldf||'{}'));QS=localStorage.ldfQ||DEF}catch(e){}
+const save=()=>{try{localStorage.ldf=JSON.stringify(S)}catch(e){}};
+let T;function say(t){const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(T);T=setTimeout(()=>m.style.display='none',3500)}
+
+const obstacles=[['mato',870,520,3],['mato',850,690,3],['arvore',1000,640,5],['pedra',1130,720,6],['arvore',1230,560,5],['mato',960,790,3],['arvore',1380,420,5],['pedra',1450,620,6],['arvore',1330,250,5]].map(([t,x,y,c],i)=>({id:i,t,x,y,c}));
+const builds=[{id:'escola',n:'Escola',x:800,y:330,mad:4,ped:2,coin:20},{id:'biblioteca',n:'Biblioteca',x:1250,y:370,mad:6,ped:4,coin:50},{id:'praca',n:'Praça',x:450,y:350,mad:8,ped:6,coin:90}];
+const plots=[0,1,2,3,4,5].map(i=>({x:430+(i%3)*95+Math.floor(i/3)*60,y:580+Math.floor(i/3)*65+(i%3)*28}));
+const mural={x:200,y:470},hen={x:790,y:750},prof={x:640,y:450};
+const P={x:600,y:540,to:null,job:null,work:0,flip:false};
+let sel=null,sickle=false,drag=null,fly=[],t0=performance.now(),last=t0,warned=false;
+const open2=()=>S.built.includes('escola');
+const GROW=20000;
+
+function view(){const s=Math.max(innerWidth/W,innerHeight/H);return{s,ox:Math.min(0,Math.max(innerWidth-W*s,innerWidth/2-P.x*s)),oy:Math.min(0,Math.max(innerHeight-H*s,innerHeight/2-P.y*s))}}
+function sprite(n,x,y,w,o={}){const i=img[n];g.save();g.translate(x,y);if(o.rot)g.rotate(o.rot);if(o.flip)g.scale(-1,1);
+ if(i){const h=w*i.height/i.width;g.drawImage(i,-w/2,-h,w,h)}else if(!['mapa','selecao','nevoa'].includes(n)){if(o.flip)g.scale(-1,1);g.font='700 18px system-ui';g.textAlign='center';g.fillStyle='#fff';g.fillText(n,0,-20)}g.restore()}
+
+function walk(x,y,job){P.to={x,y};P.job=job;P.flip=x<P.x}
+function reward(x,y,n){const v=view();for(let k=0;k<Math.min(n,8);k++)fly.push({x:x*v.s+v.ox,y:y*v.s+v.oy,vx:(Math.random()-.5)*300,vy:-200-Math.random()*200,a:0})}
+function clearIt(o){if(S.en<o.c){say('Sem energia! Resolva um desafio 📚');return}S.en-=o.c;S.gone.push(o.id);if(o.t==='pedra')S.ped+=3;else if(o.t==='arvore')S.mad+=3;else S.mad+=1;reward(o.x,o.y,4);save()}
+function harvest(i){const p=S.plots[i];if(p&&Date.now()-p>=GROW){S.plots[i]=0;S.milho++;reward(plots[i].x,plots[i].y,2);save()}}
+function hit(p,o,r=60){return Math.hypot(p.x-o.x,p.y-(o.y-30))<r}
+function pos(e){const v=view();return{x:(e.clientX-v.ox)/v.s,y:(e.clientY-v.oy)/v.s}}
+
+cv.onpointerdown=e=>{const p=pos(e);
+ if(sickle){drag=p;plots.forEach((q,i)=>hit(p,q)&&harvest(i));return}
+ const o=obstacles.find(o=>!S.gone.includes(o.id)&&hit(p,o));
+ if(o){if(o.x>1300&&!open2()){say('A névoa cobre este lugar. Reconstrua a escola.');return}
+  if(sel===o){sel=null;walk(o.x-60,o.y+5,()=>clearIt(o))}else{sel=o;say('Custa '+o.c+' de energia. Toque de novo para confirmar.')}return}
+ sel=null;
+ const i=plots.findIndex(q=>hit(p,q,45));
+ if(i>=0){if(!S.plots[i])walk(plots[i].x-40,plots[i].y+10,()=>{S.plots[i]=Date.now();save();say('Milho plantado!')});else say(Date.now()-S.plots[i]<GROW?'Ainda está crescendo.':'Pronto! Pegue a foice e passe por cima.');return}
+ if(hit(p,mural))return walk(mural.x+70,mural.y+20,orders);
+ if(hit(p,hen))return walk(hen.x+70,hen.y,feed);
+ if(hit(p,prof))return walk(prof.x-70,prof.y+10,()=>say('Professora Zefa: a vila precisa de vocês na linha de frente! Próxima obra: '+(builds.find(b=>!S.built.includes(b.id))?.n||'tudo pronto!')));
+ const b=builds.find(b=>hit(p,{x:b.x,y:b.y-60},120));if(b)return walk(b.x,b.y+40,works);
+ walk(p.x,p.y)};
+cv.onpointermove=e=>{if(drag){drag=pos(e);plots.forEach((q,i)=>hit(drag,q)&&harvest(i))}};
+onpointerup=()=>drag=null;
+
+function feed(){if(!S.hen){if(S.milho<2){say('A galinha quer 2 milhos.');return}S.milho-=2;S.hen=Date.now();say('Comendo... volte daqui a pouco.')}
+ else if(Date.now()-S.hen>=GROW){S.hen=0;S.ovo++;S.en=Math.min(30,S.en+3);reward(hen.x,hen.y,3);say('Um ovo e +3 de energia!')}else say('Ela ainda está produzindo.');save()}
+
+const dlg=$('#d');
+function box(title,parts){dlg.replaceChildren();const h=document.createElement('h3');h.textContent=title;dlg.append(h);parts.forEach(p=>{if(typeof p==='string'){const e=document.createElement('p');e.textContent=p;dlg.append(e)}else if(Array.isArray(p)){const b=document.createElement('button');b.textContent=p[0];b.onclick=p[1];dlg.append(b)}else dlg.append(p)});const f=document.createElement('button');f.textContent='Fechar';f.onclick=()=>dlg.close();dlg.append(f);if(!dlg.open)dlg.showModal()}
+const list=()=>QS.split('\n').map(l=>l.split(';').map(s=>s.trim())).filter(a=>a.length>=6);
+function quiz(subject,done,tip){let l=list().filter(a=>!subject||a[0]===subject);if(!l.length)l=list();const q=quiz.q=tip?quiz.q:l[Math.random()*l.length|0];
+ const opts=[q[2],q[3],q[4]].sort(()=>Math.random()-.5);
+ box(q[0],[q[1],...(tip?['Dica: '+q[5]]:[]),...opts.map(o=>[o,()=>{if(o===q[2]){dlg.close();done()}else quiz(subject,done,true)}])])}
+const challenge=()=>quiz(null,()=>{S.en=Math.min(30,S.en+10);save();say('Muito bem! +10 de energia')});
+const ORD=[['milho',3,'Matemática','Merenda da escola'],['ovo',1,'Ciências','Café da professora'],['mad',4,'Português','Bancos da praça'],['milho',5,'Geografia','Feira da vila']];
+const LBL={milho:'milho',ovo:'ovo',mad:'madeira'};
+function orders(){box('Mural de pedidos',ORD.map(([k,n,m,t])=>[`${t}: ${n} ${LBL[k]} (você tem ${S[k]})`,()=>{if(S[k]<n){say('Falta '+LBL[k]+'.');return}quiz(m,()=>{S[k]-=n;S.coin+=n*5;S.star+=3;reward(mural.x,mural.y,8);save();say('Pedido entregue!')})}]))}
+function works(){const b=builds.find(b=>!S.built.includes(b.id));if(!b)return box('Obras',['A vila está reconstruída. Parabéns, turma!']);
+ box('Reconstruir: '+b.n,[`Precisa de ${b.mad} madeira, ${b.ped} pedra e ${b.coin} moedas.`,['Construir',()=>{if(S.mad<b.mad||S.ped<b.ped||S.coin<b.coin){say('Ainda faltam recursos.');return}S.mad-=b.mad;S.ped-=b.ped;S.coin-=b.coin;S.built.push(b.id);S.star+=10;save();dlg.close();reward(b.x,b.y,8);say(b.n+' reconstruída!')}]])}
+function teacher(){const a=document.createElement('textarea');a.value=QS;box('Professor: perguntas',['Uma por linha: matéria;pergunta;certa;errada;errada;dica',a,['Salvar perguntas',()=>{QS=a.value;if(!list().length)QS=DEF;try{localStorage.ldfQ=QS}catch(e){}dlg.close()}],['Recomeçar a vila',()=>{S=fresh();save();dlg.close()}]])}
+$('#bQ').onclick=challenge;$('#bP').onclick=orders;$('#bO').onclick=works;$('#bProf').onclick=teacher;
+$('#bF').onclick=()=>{sickle=!sickle;$('#bF').textContent=sickle?'✋ Guardar foice':'🌾 Foice';if(sickle)say('Arraste por cima do milho maduro.')};
+
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(P.to){const dx=P.to.x-P.x,dy=P.to.y-P.y,d=Math.hypot(dx,dy),st=230*dt;if(d<=st){P.x=P.to.x;P.y=P.to.y;P.to=null;if(P.job)P.work=.7}else{P.x+=dx/d*st;P.y+=dy/d*st}}
+ else if(P.work>0){P.work-=dt;if(P.work<=0){const j=P.job;P.job=null;j&&j()}}
+ cv.width=innerWidth;cv.height=innerHeight;const v=view();g.setTransform(v.s,0,0,v.s,v.ox,v.oy);
+ if(img.mapa)g.drawImage(img.mapa,0,0,W,H);
+ const L=[];
+ builds.forEach(b=>L.push([b.y,()=>sprite(S.built.includes(b.id)?b.id:b.id+'_ruina',b.x,b.y,260)]));
+ obstacles.forEach(o=>S.gone.includes(o.id)||L.push([o.y,()=>{if(sel===o)sprite('selecao',o.x,o.y+25,130);sprite(o.t,o.x,o.y,o.t==='arvore'?150:90,{rot:o.t==='pedra'?0:Math.sin(now/700+o.id)*.025})}]));
+ plots.forEach((q,i)=>L.push([q.y-20,()=>{sprite('canteiro',q.x,q.y+20,100);const p=S.plots[i];if(p){const k=Math.min(1,(Date.now()-p)/GROW);sprite('milho',q.x,q.y,35+35*k,{rot:Math.sin(now/500+i)*.04})}}]));
+ L.push([mural.y,()=>sprite('mural',mural.x,mural.y,120)]);
+ L.push([prof.y,()=>sprite('professora',prof.x,prof.y+Math.sin(now/600)*2,90)]);
+ L.push([hen.y,()=>sprite('galinha',hen.x+Math.sin(now/1500)*30,hen.y,70,{flip:Math.cos(now/1500)<0})]);
+ L.push([P.y,()=>{const f=P.to?(Math.floor(now/160)%2?'aluno_anda1':'aluno_anda2'):P.work>0?'aluno_acao':'aluno_parado';sprite(f,P.x,P.y-(P.to?Math.abs(Math.sin(now/110))*6:Math.sin(now/500)*1.5),90,{flip:P.flip})}]);
+ L.sort((a,b)=>a[0]-b[0]).forEach(a=>a[1]());
+ if(!open2()){g.globalAlpha=.9;sprite('nevoa',1450,820,500);sprite('nevoa',1450,450,500);g.globalAlpha=1;if(!img.nevoa){g.fillStyle='#fff';g.font='700 20px system-ui';g.textAlign='center';g.fillText('névoa: reconstrua a escola',1420,180)}}
+ if(drag&&sickle)sprite('foice',drag.x,drag.y+30,70);
+ g.setTransform(1,0,0,1,0,0);
+ fly=fly.filter(f=>{f.a+=dt;const k=Math.max(0,f.a-.4)*3;f.x+=f.vx*dt*(1-Math.min(1,k))+(90-f.x)*Math.min(1,k*dt*8);f.y+=f.vy*dt*(1-Math.min(1,k))+(25-f.y)*Math.min(1,k*dt*8);f.vy+=500*dt;
+  if(img.moeda)g.drawImage(img.moeda,f.x-16,f.y-16,32,32);else{g.font='24px system-ui';g.fillText('⭐',f.x,f.y)}return f.a<1.3});
+ $('#hud').replaceChildren(...[`⚡ ${S.en}/30`,`🪙 ${S.coin}`,`⭐ Nível ${1+(S.star/15|0)}`,`🌽 ${S.milho}`,`🥚 ${S.ovo}`,`🪵 ${S.mad}`,`🪨 ${S.ped}`].map(t=>{const e=document.createElement('div');e.className='p';e.textContent=t;return e}));
+ if(!warned&&now-t0>20*60000){warned=true;box('Hora da pausa',['Vocês já jogaram 20 minutos. Descansem os olhos!'])}
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);say('Toque no chão para andar. Toque duas vezes num obstáculo para limpar.');
+</script></body></html>
