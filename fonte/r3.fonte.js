@@ -53,6 +53,7 @@ const M={},ANIM={};
 const PERS=['Rogue','Mage','Barbarian','Knight','Rogue_Hooded'];
 const PECAS=['building_home_A_green','building_tavern_green','building_market_green','building_windmill_green','building_well_green','building_lumbermill_green','building_church_red','building_home_B_red','building_destroyed','building_stage_A','tree_single_A','tree_single_B','trees_A_medium','trees_B_small','rock_single_A','rock_single_B','rock_single_C','rock_single_D','waterplant_A','waterplant_B','waterplant_C','resource_lumber','resource_stone','barrel','sack','crate_open','wheelbarrow','flag_green'];
 async function carregar(prog){const L=new GLTFLoader(),todos=[...PERS,...PECAS];let n=0;
+ const TL=new T.TextureLoader();await Promise.all(NOMES.map(async nome=>{const t=await TL.loadAsync('arte/faz/'+nome+'.webp');t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;SPR[nome]={asp:t.image.height/t.image.width,mat:new T.MeshBasicMaterial({map:t,alphaTest:.45,side:T.DoubleSide})}}));
  await Promise.all(todos.map(async nome=>{const g=await L.loadAsync('models/'+nome+'.glb');g.scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;if(o.isSkinnedMesh)o.frustumCulled=false}});M[nome]=g.scene;if(g.animations.length)ANIM[nome]=g.animations;prog(++n/todos.length)}))}
 // põe o modelo no chão, centrado, com a largura pedida (em pontos do mapa)
 function peca(nome,larg,rot=0){const o=M[nome].clone(true),b=new T.Box3().setFromObject(o),s=b.getSize(new T.Vector3()),c=b.getCenter(new T.Vector3()),k=larg/U/Math.max(s.x,s.z);o.position.set(-c.x,-b.min.y,-c.z);const g=new T.Group(),h=new T.Group();h.add(o);h.scale.setScalar(k);h.rotation.y=rot;g.add(h);return g}
@@ -98,10 +99,19 @@ function fundir(g){g.updateMatrixWorld(true);const por_={};g.traverse(o=>{if(!o.
  return Object.values(por_).map(({l,m})=>({geo:mergeGeometries(l),m}))}
 const lotes={};
 function lote(chave,cria,x,y,esc,rot){const l=(lotes[chave]||={cria,itens:[]});l.itens.push({x,y,esc,rot});return{l,i:l.itens.length-1}}
-function fechaLotes(){const o=new T.Object3D();for(const k in lotes){const l=lotes[k];l.malhas=fundir(l.cria()).map(({geo,m})=>{const im=new T.InstancedMesh(geo,m,l.itens.length);im.castShadow=im.receiveShadow=true;
+function fechaLotes(){const o=new T.Object3D();for(const k in lotes){const l=lotes[k];l.malhas=fundir(l.cria()).map(({geo,m})=>{const im=new T.InstancedMesh(geo,m,l.itens.length);im.castShadow=im.receiveShadow=!l.plano;
    l.itens.forEach((it,i)=>{o.position.set(X(it.x),0,Z(it.y));o.rotation.set(0,it.rot,0);o.scale.setScalar(it.esc);o.updateMatrix();im.setMatrixAt(i,o.matrix)});im.computeBoundingSphere();scene.add(im);return im})}}
 const zero=new T.Matrix4().makeScale(0,0,0),posto=new T.Object3D();
 function mostra(ref,sim){for(const m of ref.l.malhas){if(sim){const it=ref.l.itens[ref.i];posto.position.set(X(it.x),0,Z(it.y));posto.rotation.set(0,it.rot,0);posto.scale.setScalar(it.esc);posto.updateMatrix();m.setMatrixAt(ref.i,posto.matrix)}else m.setMatrixAt(ref.i,zero);m.instanceMatrix.needsUpdate=true}}
+
+// ---- desenhos do Flow: placas inclinadas de frente para a câmera ----
+const SPR={};
+const NOMES=[...['milho','alface','couve','tomate','abobora','morango','maracuja','lavanda','flores'].flatMap(k=>[k+1,k+2,k+3]),'trigo3','cenoura3','terra1','vaca','porco','carneiro','cavalo','cachorro','gato','galinha','pavao','coelho2','abelhas','cabras','patos','curral','chiqueiro','galinheiro','celeiro','silo','trator','espantalho','laranjeira','caju2','arvore','coqueiro','carnauba'];
+// larg em pontos do mapa; base = quanto do desenho fica abaixo do ponto de apoio (fração da altura)
+function quad(nome,larg,base=.07){const s=SPR[nome],w=larg/U,h=w*s.asp,g=new T.PlaneGeometry(w,h);g.translate(0,h/2-base*h,0);g.rotateX(-INC);const k=base*h/Math.tan(INC)+.05;g.translate(0,Math.sin(INC)*k,Math.cos(INC)*k);
+ const m=new T.Mesh(g,s.mat);m.castShadow=false;return m}
+const placa=(nome,larg,base)=>grupo(quad(nome,larg,base));
+const sombraEm=(x,y,r)=>{const s=sombraMancha();s.scale.setScalar(r);por(s,x,y);s.position.y=.03;return s};
 
 // ---- cena ----
 const NATUREZA={tufo:['waterplant_A',70],mato:['waterplant_C',95],arbusto:['trees_B_small',95],tronco:['resource_lumber',90],arvore:['tree_single_A',105],pedra:['rock_single_A',90],rochedo:['rock_single_D',150],mata:['trees_A_medium',220]};
@@ -113,15 +123,17 @@ function monta(){
  tl.load('arte/terreno.webp',t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;const p=new T.Mesh(chaoGeo,new T.MeshLambertMaterial({map:t}));p.rotation.x=-Math.PI/2;p.receiveShadow=true;scene.add(p);gramado(t.image);agua(chaoGeo)});
  const fundo=mesh(new T.PlaneGeometry(400,400),new T.MeshBasicMaterial({color:0xdfe8ea}),0,-.2,0);fundo.rotation.x=-Math.PI/2;scene.add(fundo);
  // obstáculos que se limpam e enfeites do mapa
- const simples={coqueiro,carnauba,mandacaru};
+ const simples={mandacaru},arte={coqueiro:150,carnauba:100};
  const modelo=nome=>()=>peca(nome,100);
  for(const o of G.ALL){const n=NATUREZA[o.t];let ref;
-  if(simples[o.t])ref=lote(o.t,simples[o.t],o.x,o.y,o.t==='mandacaru'?1:.82,rnd()*6);
+  if(arte[o.t]){ref=lote(o.t,()=>placa(o.t,arte[o.t]),o.x,o.y,.85+rnd()*.3,0);sombraEm(o.x,o.y,.6)}
+  else if(simples[o.t])ref=lote(o.t,simples[o.t],o.x,o.y,o.t==='mandacaru'?1:.82,rnd()*6);
   else{let nome=n[0];if(o.t==='arvore')nome=o.id%2?'tree_single_B':'tree_single_A';if(o.t==='pedra')nome='rock_single_'+'ABC'[o.id%3];ref=lote(nome,modelo(nome),o.x,o.y,n[1]*(.85+rnd()*.3)/100,rnd()*6)}
   obst.push([o,ref,false])}
  for(const[t,x,y,w]of G.MAPA.dec){
   const m=(nome,larg)=>lote(nome,modelo(nome),x,y,larg/100,rnd()*6);
   if(t==='mata'){const g=rnd()<.6;m(g?'trees_A_medium':'tree_single_'+(rnd()<.5?'A':'B'),w*(g?.85:.45))}
+  else if(arte[t])lote(t,()=>placa(t,arte[t]),x,y,w/190,0);
   else if(simples[t])lote(t,simples[t],x,y,w/{carnauba:190,coqueiro:200,mandacaru:170}[t],rnd()*6);
   else if(t==='rochedo')m('rock_single_C',w*.7);else if(t==='arbusto'||t==='tufo')m('waterplant_B',w*.6);
   else if(t==='falesia')lote('falesia',falesia,x,y,1.05,0);else if(t==='cerca')lote('cerca',cerca,x,y,1.6,-.45);
@@ -139,11 +151,14 @@ function monta(){
  for(const o of G.OFI){const ok=por(peca(OF[o.id][0],OF[o.id][1],.35),o.x,o.y-50),obra=por(peca('building_stage_A',140,.35),o.x,o.y-50);ofis[o.id]=[ok,obra]}
  por(mural(),G.mural.x,G.mural.y).scale.setScalar(1.35);
  // canteiros
- for(const q of G.plots){const c=por(canteiro(),q.x,q.y);c.scale.setScalar(1.05);const p={k:'',g:null,c};plots_.push(p)}
- // animais
- for(const a of G.ANI){const g=por(bicho(a.id),a.x,a.y);g.scale.setScalar(1.15);animais.push({a,g,base:[a.x,a.y],alvo:null,t:rnd()*3})}
- {const h=G.hen,g=por(bicho('galinha'),h.x,h.y);g.scale.setScalar(1.25);animais.push({a:h,g,base:[h.x,h.y],alvo:null,t:1})}
- for(let i=0;i<5;i++){const x=700+rnd()*1500,y=500+rnd()*900,g=por(bicho('galinha'),x,y);animais.push({a:{},g,base:[x,y],alvo:null,t:rnd()*4})}
+ for(const q of G.plots)plots_.push({k:'',g:null,q});
+ // enfeites da fazenda
+ for(const[n,x,y,w]of G.CENA)por(placa(n,w,.12),x,y);
+ // animais e árvores que produzem
+ const bichinho=(a,s,x,y,w,parado)=>{const g=por(placa(s,w),x,y),sb=sombraEm(x,y,w/150);animais.push({a,g,sb,base:[x,y],alvo:null,t:rnd()*3,parado})};
+ for(const a of G.ANI)bichinho(a,a.s,a.x,a.y,a.w,a.parado);
+ bichinho({},'galinha',G.hen.x,G.hen.y,62);
+ for(const[s,x,y,w]of G.SOLTOS)bichinho({},s,x,y,w);
  // moradores
  const PR={agricultor:['Barbarian',0xf0ffd8],cozinheira:['Rogue_Hooded',0xffc4ae],pescador:['Barbarian',0xbfe0ff],artesao:['Knight',0xffe0a0],rendeira:['Rogue_Hooded',0xe8c8ff],marceneiro:['Knight',0xffc8a8]};
  for(const v of G.VIL){const g=por(personagem(...PR[v.id]),v.x,v.y);moradores.push({v,g,t:rnd()*5})}
@@ -175,19 +190,25 @@ function atualiza(S,P,cam,zm,dt){if(!ready)return;time+=dt;vento.value=time;
  // moradores olham para quem chega perto
  for(const m of moradores){const d=Math.hypot(P.x-m.v.x,P.y-m.v.y);if(d<220)girar(m.g,Math.atan2(jogador.position.x-m.g.position.x,jogador.position.z-m.g.position.z),dt);else girar(m.g,0,dt*.2);
   m.t-=dt;if(m.t<0){m.acao=m.acao?0:1;m.t=m.acao?1.8:4+rnd()*6}m.g.userData.toca(m.acao?'Interact':'Idle');m.g.userData.mx.update(dt)}
- for(const an of animais){const and=passeia(an,dt,an.a.id==='pato'?120:190,an.a.id==='vaca'?.5:.9),{cab,pernas}=an.g.userData;if(an.ang!==undefined)girar(an.g,an.ang-Math.PI/2,dt);
-  pernas.forEach((p,i)=>p.rotation.z=and?Math.sin(time*11+i*Math.PI)*.45:0);cab.rotation.z=!and&&Math.sin(time*1.3+an.base[0])>.55?-.7-Math.sin(time*9)*.12:0}
+ for(const an of animais){const vis=!an.a.lv||G.nivel()>=an.a.lv;an.g.visible=an.sb.visible=vis;if(!vis||an.parado)continue;
+  const and=passeia(an,dt,150,.55);if(and&&an.ang!==undefined&&Math.abs(Math.sin(an.ang))>.2)an.g.scale.x=Math.sin(an.ang)<0?-1:1;
+  an.g.position.y=and?Math.abs(Math.sin(time*9+an.base[0]))*.08:0;an.g.scale.y=1+(and?0:Math.sin(time*2.2+an.base[1])*.012);an.sb.position.x=an.g.position.x;an.sb.position.z=an.g.position.z}
  for(const e of obst){const fora=S.gone.includes(e[0].id);if(fora===e[2])continue;mostra(e[1],!fora);e[2]=fora}
  const s=G.sel();anel.visible=!!s;if(s){anel.position.set(X(s.x),.06,Z(s.y));anel.scale.setScalar(G.TAM[s.t]/110*(1+Math.sin(time*6)*.07))}
  for(const id in obras){const ok=S.built.includes(id);obras[id][0].visible=ok;obras[id][1].visible=!ok}
  for(const id in ofis){const ok=S.built.includes(id);ofis[id][0].visible=ok;ofis[id][1].visible=!ok}
- plots_.forEach((p,i)=>{const t=S.plots[i],k=t?(S.seed[i]||'milho'):'';if(k!==p.k){if(p.g)scene.remove(p.g);p.k=k;p.g=k?por(planta(k),G.plots[i].x,G.plots[i].y):null}
-  if(p.g){const c=Math.min(1,(Date.now()-t)/G.GROW);p.g.scale.setScalar(.35+.7*c);p.g.rotation.z=Math.sin(time*2+i)*.03}});
+ plots_.forEach((p,i)=>{const t=S.plots[i],c=t?(S.seed[i]||'milho'):'',C=c&&G.CULT[c],f=C?Math.min(1,(Date.now()-t)/(C.t*1000)):0,fase=f>=1?2:f>.45?1:0,meu=G.temLote(p.q.lote),k=c+'|'+(c?fase:'')+'|'+meu;
+  if(k!==p.k){if(p.g)scene.remove(p.g);p.k=k;const nome=C&&C.f?C.f[fase]:'terra1',g=new T.Group(),m=quad(nome,112,.3*112/U/(112/U*SPR[nome].asp));
+   if(!meu){m.material=m.material.clone();m.material.transparent=true;m.material.opacity=.5;m.material.alphaTest=.2}g.add(m);
+   // feijão e mandioca ainda não têm desenho: planta simples sobre a terra
+   if(C&&!C.f){const pl=planta(c);pl.scale.setScalar([.4,.65,.9][fase]);g.add(pl)}
+   p.g=por(g,p.q.x,p.q.y)}
+  if(p.g&&c){p.g.position.y=fase===2?Math.abs(Math.sin(time*3+i))*.04:0}});
  while(cristais<S.cr.length){const c=por(cristal(S.cr[cristais]),1230+cristais*90,790+(cristais%2)*18);cristais++}
  if(cristais>S.cr.length){location.reload()}
  if(enfeites>S.dec.length)location.reload();
  while(enfeites<S.dec.length){const d=S.dec[enfeites++];let g;
-  if(d.id==='coqueiro'){g=coqueiro();g.scale.setScalar(.75)}else if(d.id==='flores'){g=grupo(caixa(1.1,.2,.7,0xa06d3c,0,.1,0),...[0xff6b9a,0xffe14d,0xffffff,0xff8a2a,0xc98bff].map((c,i)=>esf(.14,c,-.4+i*.2,.34,(i%2)*.2-.1)))}
+  if(d.id==='coqueiro'){g=placa('coqueiro',130)}else if(d.id==='flores'){g=grupo(caixa(1.1,.2,.7,0xa06d3c,0,.1,0),...[0xff6b9a,0xffe14d,0xffffff,0xff8a2a,0xc98bff].map((c,i)=>esf(.14,c,-.4+i*.2,.34,(i%2)*.2-.1)))}
   else if(d.id==='banco')g=grupo(caixa(1.2,.1,.4,0xb98a55,0,.4,0),caixa(1.2,.35,.08,0xb98a55,0,.72,-.18),caixa(.1,.4,.35,0x5a3b22,-.45,.2,0),caixa(.1,.4,.35,0x5a3b22,.45,.2,0));
   else if(d.id==='poste')g=grupo(cil(.05,.08,1.8,0x2f5f6b,0,.9,0),esf(.17,0xfff2a8,0,1.9,0),cil(.02,.24,.2,0x2f5f6b,0,2.1,0));
   else{const pas=grupo(...[0xe2433b,0x2f8fe0,0xffcf33,0x49b04f].map((c,i)=>{const m=caixa(.4,.18,.04,c,Math.cos(i*1.57)*.22,Math.sin(i*1.57)*.22,0);m.rotation.z=i*1.57;return m}));pas.position.set(0,1.2,.08);g=grupo(cil(.04,.05,1.2,0x8a5c34,0,.6,0),pas);g.userData.gira=pas;copas.push(pas)}
