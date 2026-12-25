@@ -1,7 +1,8 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>Linha de Frente</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#2f4a2a;font:16px system-ui,sans-serif;color:#2b2016;overflow:hidden;touch-action:none}
+*{box-sizing:border-box}body{margin:0;background:#2f4a2a;font:16px system-ui,sans-serif;color:#2b2016;overflow:hidden}canvas{touch-action:none}
 #zm{position:fixed;right:6px;top:30%;display:flex;flex-direction:column;gap:6px;z-index:2}
+#obj{position:fixed;left:6px;top:46px;max-width:min(520px,calc(100vw - 60px));text-align:left;background:#fdf1d3;color:#2b2016;border-color:#8a5a2b}
 canvas{position:fixed;inset:0;display:block}
 #hud{position:fixed;top:6px;left:6px;right:6px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
 .p{background:#fdf1d3;border:2px solid #8a5a2b;border-radius:10px;padding:5px 9px;font-weight:700}
@@ -10,14 +11,15 @@ button{font:700 14px system-ui;background:#5a9e3a;color:#fff;border:2px solid #2
 #msg{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);max-width:92vw;text-align:center;display:none}
 dialog{border:3px solid #8a5a2b;border-radius:14px;background:#fdf1d3;width:min(440px,94vw);max-height:90vh;overflow:auto}
 dialog button{display:block;width:100%;margin-top:8px}textarea{width:100%;height:180px}
+@media(max-width:760px){#bar{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;left:0;right:0;padding:0 6px}#bar button{white-space:nowrap;flex:none}.p{font-size:13px;padding:3px 6px}#obj{top:64px;font-size:13px}#zm{top:40%}}
 </style></head><body>
-<canvas id="c"></canvas><div id="zm"><button id="zMais" aria-label="Aproximar">➕</button><button id="zMenos" aria-label="Afastar">➖</button><button id="zMapa" aria-label="Ver o mapa todo">🗺</button></div><div id="hud"></div><div id="msg" class="p"></div>
+<canvas id="c"></canvas><div id="zm"><button id="zMais" aria-label="Aproximar">➕</button><button id="zMenos" aria-label="Afastar">➖</button><button id="zMapa" aria-label="Ver o mapa todo">🗺</button></div><div id="hud"></div><button id="obj"></button><div id="msg" class="p"></div>
 <div id="bar"><button id="bF">🌾 Foice</button><button id="bQ">📚 Desafio (+energia)</button><button id="bP">📋 Pedidos</button><button id="bO">🏗️ Obras</button><button id="bM">🗺️ Regiões</button><button id="bC">💎 Missões</button><button id="bD">🌻 Enfeitar</button><button id="bE">🎉 Evento</button><button id="bEu">🧒 Eu</button><button id="bProf">👩‍🏫 Professor</button><button id="bArt">🖼️ Carregar artes</button><input id="files" type="file" accept="image/*" multiple hidden></div>
 <dialog id="d"></dialog>
 <script src="mapa.js"></script>
 <script>
 const $=s=>document.querySelector(s),cv=$('#c'),g=cv.getContext('2d');
-const PRONTAS=['casa_taipa','ponte','cerca','tronco','arbusto','rochedo','falesia','mandacaru','tufo','carnauba','mata'];
+const PRONTAS=['aluno_frente','aluno_costas','aluna_frente','aluna_costas','casa_taipa','ponte','cerca','tronco','arbusto','rochedo','falesia','mandacaru','tufo','carnauba','mata'];
 const NAMES=['terreno',...PRONTAS,'aluno_parado','aluno_anda1','aluno_anda2','aluno_acao','professora','galinha','canteiro','milho','arvore','mato','pedra','mural','escola_ruina','escola','biblioteca_ruina','biblioteca','praca_ruina','praca','foice','moeda','selecao','nevoa','pescador','rendeira','artesao','agricultor','cozinheira','marceneiro','aluna_parado','aluna_anda1','aluna_anda2','aluna_acao','cabra','vaca','pato','mandioca','feijao','casa_farinha','cozinha','marcenaria','atelie','coqueiro','jangada','banco','poste','flores','catavento','cristal_azul','cristal_vermelho','cristal_verde','cristal_amarelo','cristal_roxo','cristal_laranja','farinha','queijo','bolo','renda','cocada'];
 const img={};
 function key(name,src){const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);
@@ -71,6 +73,7 @@ let T;function say(t){const m=$('#msg');m.textContent=t;m.style.display='block';
 const builds=[{id:'escola',n:'Escola',x:1500,y:520,mad:4,ped:2,coin:20},{id:'biblioteca',n:'Biblioteca',x:2150,y:620,mad:6,ped:4,coin:50},{id:'praca',n:'Praça',x:1450,y:1000,mad:8,ped:6,coin:90}];
 const plots=[0,1,2,3,4,5].map(i=>({x:990+(i%3)*105+Math.floor(i/3)*-20,y:1085+Math.floor(i/3)*85+(i%3)*30}));
 const mural={x:1050,y:880},hen={x:1250,y:1280},prof={x:1350,y:700};
+const ALT=140;
 const P={x:1250,y:900,to:null,job:null,work:0,flip:false};
 const LBL={milho:'milho',mandioca:'mandioca',feijao:'feijão',ovo:'ovo',leite:'leite',coco:'coco',peixe:'peixe',mad:'madeira',ped:'pedra',farinha:'farinha',queijo:'queijo',bolo:'bolo de milho',renda:'renda',cocada:'cocada'};
 const ICO={milho:'🌽',mandioca:'🍠',feijao:'🫘',ovo:'🥚',leite:'🥛',coco:'🥥',peixe:'🐟',mad:'🪵',ped:'🪨',farinha:'🌾',queijo:'🧀',bolo:'🍰',renda:'🧵',cocada:'🍬'};
@@ -124,9 +127,33 @@ function sprite(n,x,y,w,o={}){const i=img[n];g.save();g.translate(x,y);if(o.rot)
  if(i){const h=w*i.height/i.width;g.drawImage(i,-w/2,-h,w,h)}else if(!n.startsWith('mapa')&&!['selecao','nevoa'].includes(n)){if(o.flip)g.scale(-1,1);g.font='700 18px system-ui';g.textAlign='center';g.fillStyle='#fff';g.fillText(n,0,-20)}g.restore()}
 
 const dentro=(x,y,p)=>p.reduce((c,a,i)=>{const b=p[(i+1)%p.length];return (a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]?!c:c},false);
+// grade de 50 px: água e construções bloqueiam; mato, pedra e árvore custam caro (o menino desvia)
+const C=50,GW=WW/C,GH=HH/C;
+function grade(){const G=new Float32Array(GW*GH).fill(1),put=(x,y,rx,ry,v)=>{for(let j=Math.max(0,(y-ry)/C|0);j<=Math.min(GH-1,(y+ry)/C|0);j++)for(let i=Math.max(0,(x-rx)/C|0);i<=Math.min(GW-1,(x+rx)/C|0);i++){const k=j*GW+i;G[k]=v===1?1:Math.max(G[k],v)}};
+ for(let k=0;k<G.length;k++)if(MAPA.agua[k]==='1')G[k]=0;
+ for(const o of ALL)if(!S.gone.includes(o.id))put(o.x,o.y-15,TAM[o.t]*.22,22,9);
+ for(const[t,x,y,w]of MAPA.dec)if(!['ponte','tufo','arbusto'].includes(t))put(x,y-30,w*.28,35,t==='cerca'?14:30);
+ for(const b of builds)put(b.x,b.y-60,110,50,40);
+ for(const o of OFI)if(S.built.includes(o.id))put(o.x,o.y-50,80,40,40);
+ for(const[t,x,y]of MAPA.dec)if(t==='ponte')put(x,y-100,240,55,1);
+ for(let k=0;k<G.length;k++)if(locked(regAt(k%GW*C,(k/GW|0)*C)))G[k]=0;
+ return G}
+function caminho(ax,ay,bx,by){const G=grade(),id=(x,y)=>Math.min(GH-1,Math.max(0,y/C|0))*GW+Math.min(GW-1,Math.max(0,x/C|0)),ini=id(ax,ay),fim=id(bx,by);
+ const cost=new Float32Array(G.length).fill(1e9),de=new Int32Array(G.length).fill(-1),heap=[[0,ini]],gx=fim%GW,gy=fim/GW|0,H=k=>Math.hypot(k%GW-gx,(k/GW|0)-gy);
+ const push=v=>{let i=heap.push(v)-1;while(i&&heap[(i-1)>>1][0]>v[0]){heap[i]=heap[(i-1)>>1];i=(i-1)>>1}heap[i]=v};
+ const pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){let i=0;for(;;){let c=2*i+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1][0]<heap[c][0])c++;if(heap[c][0]>=l[0])break;heap[i]=heap[c];i=c}heap[i]=l}return t};
+ cost[ini]=0;let best=ini;
+ while(heap.length){const[,k]=pop();if(H(k)<H(best))best=k;if(k===fim)break;const x=k%GW,y=k/GW|0;
+  for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++){const nx=x+dx,ny=y+dy;if((!dx&&!dy)||nx<0||ny<0||nx>=GW||ny>=GH)continue;const n=ny*GW+nx;if(!G[n])continue;
+   const c=cost[k]+(dx&&dy?1.414:1)*G[n];if(c<cost[n]){cost[n]=c;de[n]=k;push([c+H(n),n])}}}
+ const fimOk=best===fim&&G[fim]>0,pts=[];for(let k=best;k!==ini&&k>=0;k=de[k])pts.unshift({x:k%GW*C+C/2,y:(k/GW|0)*C+C/2,w:G[k]});
+ if(fimOk){pts.pop();pts.push({x:bx,y:by,w:G[fim]})}
+ // endireita os trechos livres
+ const livre=(a,b)=>{const n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/20);for(let i=0;i<=n;i++)if(G[id(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n)]!==1)return false;return true};
+ const out=[];let de_={x:ax,y:ay};for(let i=0;i<pts.length;i++){let j=i;while(j+1<pts.length&&livre(de_,pts[j+1]))j++;out.push(pts[j]);de_=pts[j];i=j}return out}
 function walk(x,y,job){x=Math.max(30,Math.min(WW-30,x));y=Math.max(120,Math.min(HH-30,y));const r=regAt(x,y);if(locked(r)){say(REG[r].n+' está coberta. Abre no nível '+REG[r].lv+'.');return}
  if(MAPA.mar&&dentro(x,y,MAPA.mar)){say('Ali é o mar.');return}
- P.to={x,y};P.job=job;P.flip=x<P.x}
+ const rota=caminho(P.x,P.y,x,y);P.rota=rota;P.to=rota.shift()||{x:P.x,y:P.y};P.job=job;P.work=0}
 function reward(x,y,n){const v=view();for(let k=0;k<Math.min(n,8);k++)fly.push({x:x*v.s+v.ox,y:y*v.s+v.oy,vx:(Math.random()-.5)*300,vy:-200-Math.random()*200,a:0})}
 function clearIt(o){if(S.en<o.c){say('Sem energia! Resolva um desafio 📚');return}S.en-=o.c;S.gone.push(o.id);(S.goneAt=S.goneAt||{})[o.id]=Date.now();const G={pedra:{ped:3},rochedo:{ped:6},arvore:{mad:3},mata:{mad:6},carnauba:{mad:3},coqueiro:{coco:2,mad:1},tronco:{mad:2},tufo:{},mandacaru:{mad:1},mato:{mad:1},arbusto:{mad:1}}[o.t];for(const[k,n]of Object.entries(G))gain(k,n);if(o.t==='tufo')S.coin+=2;S.star+=1;reward(o.x,o.y,4);save()}
 function harvest(i){const p=S.plots[i];if(p&&Date.now()-p>=GROW){S.plots[i]=0;gain(S.seed[i]||'milho',1);reward(plots[i].x,plots[i].y,2);save()}}
@@ -193,6 +220,14 @@ function obraDe(id){const b=builds.find(b=>b.id===id),o=OFI.find(o=>o.id===id);r
 function obra(id){const o=obraDe(id);if(nivel()<NV[id])return say(o.n+' abre no nível '+NV[id]+'. Você está no '+nivel()+'.');
  box((builds.some(b=>b.id===id)?'Reformar: ':'Construir: ')+o.n,['Precisa de '+txt(o.custo)+'.',['Construir',()=>{if(!has(o.custo))return say('Ainda faltam recursos.');for(const[k,q]of Object.entries(o.custo))S[k]-=q;S.built.push(id);S.star+=10;save();dlg.close();reward(o.x,o.y,8);say(o.n+' pronta!')}]])}
 function works(){box('Obras (você está no nível '+nivel()+')',Object.keys(NV).map(id=>{const o=obraDe(id),ok=S.built.includes(id);return ok?'✅ '+o.n:[(nivel()<NV[id]?'🔒 nível '+NV[id]+': ':'🏗️ ')+o.n,()=>obra(id)]}))}
+// próximo objetivo: diz o que fazer e leva a tela até lá
+function objetivo(){const falta=c=>Object.entries(c).map(([k,n])=>(k==='coin'?'moedas':LBL[k])+' '+Math.min(S[k],n)+'/'+n).join(', ');
+ const id=Object.keys(NV).find(id=>!S.built.includes(id)&&nivel()>=NV[id]);
+ if(id){const o=obraDe(id);return{t:has(o.custo)?'Tudo pronto! Toque em '+o.n+' para construir':'Construir '+o.n+': '+falta(o.custo)+(o.custo.coin>S.coin?' (moedas: Mural de pedidos)':''),x:o.x,y:o.y}}
+ const v=VIL.find(v=>(S.q[v.id]||0)<3&&!locked(v.r));
+ if(v){const[k,n]=v.q[S.q[v.id]||0];return{t:v.n+' pede '+LBL[k]+' '+Math.min(S[k],n)+'/'+n,x:v.x,y:v.y}}
+ const r=Object.values(REG).find(r=>r.lv>nivel());
+ return r?{t:'Junte estrelas: '+r.n+' abre no nível '+r.lv,x:P.x,y:P.y}:{t:S.cr.length===6?'A vila está salva! Cuide dela e enfeite.':'Limpe o terreno e junte estrelas',x:P.x,y:P.y}}
 function teacher(){const a=document.createElement('textarea');a.value=QS;box('Professor: perguntas',['Uma por linha: matéria;pergunta;certa;errada;errada;dica',a,['Salvar perguntas',()=>{QS=a.value;if(!list().length)QS=DEF;try{localStorage.ldfQ=QS}catch(e){}dlg.close()}],['Recomeçar a vila',()=>{S=fresh();save();dlg.close()}]])}
 function regions(){box('Regiões (você está no nível '+nivel()+')',Object.entries(REG).map(([k,r])=>[(locked(k)?'🔒 nível '+r.lv+': ':'📍 ')+r.n,()=>{if(locked(k))return;const[x,y]={vila:[1250,900],praia:[3400,800],fontes:[3100,2050],sertao:[1100,2150]}[k];cam=null;S.reg=k;P.x=x;P.y=y;P.to=null;P.job=null;P.work=0;sel=null;save();dlg.close()}]))}
 function missions(){box('Cristais do saber: '+S.cr.length+'/6',[...VIL.map(v=>{const k=S.q[v.id]||0;return`${k>=3?'💎':'▫️'} ${v.n} (${REG[v.r].n}): ${k>=3?'cristal '+v.cr:`traga ${v.q[k][1]} ${LBL[v.q[k][0]]}`}`}),'Mochila: '+Object.keys(LBL).filter(k=>S[k]).map(k=>ICO[k]+' '+S[k]).join('  ')])}
@@ -201,7 +236,7 @@ function event(){track('',0);const[n,[k,q]]=EVS[S.ev.w%4];box('🎉 '+n,[S.ev.do
 function me(){const i=document.createElement('input');i.value=S.nome;i.placeholder='Seu primeiro nome';i.style.width='100%';i.oninput=()=>{S.nome=i.value.slice(0,20);save()};
  const subs=[...new Set([...Object.keys(S.ok),...Object.keys(S.err)])];const rel=`Linha de Frente - ${S.nome||'sem nome'}\nCristais: ${S.cr.length}/6 | Obras: ${S.built.length}/3 | Pontos: ${S.star}\n`+subs.map(m=>`${m}: ${S.ok[m]||0} acertos de primeira, ${S.err[m]||0} erros`).join('\n');
  box('Meu perfil',[i,['Jogar como menino',()=>{S.av='aluno';save();dlg.close()}],['Jogar como menina',()=>{S.av='aluna';save();dlg.close()}],Object.assign(document.createElement('pre'),{textContent:rel}),['Copiar meu relatório',()=>navigator.clipboard?.writeText(rel).then(()=>say('Copiado!'),()=>say('Não deu para copiar.'))]])}
-$('#bM').onclick=regions;$('#bC').onclick=missions;$('#bD').onclick=decorate;$('#bE').onclick=event;$('#bEu').onclick=me;
+$('#obj').onclick=()=>{const o=objetivo();cam={x:o.x,y:o.y}};$('#bM').onclick=regions;$('#bC').onclick=missions;$('#bD').onclick=decorate;$('#bE').onclick=event;$('#bEu').onclick=me;
 $('#zMais').onclick=()=>zoom(1.3);$('#zMenos').onclick=()=>zoom(1/1.3);$('#zMapa').onclick=()=>zoom(.01);
 $('#bQ').onclick=challenge;$('#bP').onclick=orders;$('#bO').onclick=works;$('#bProf').onclick=teacher;
 $('#bF').onclick=()=>{sickle=!sickle;$('#bF').textContent=sickle?'✋ Guardar foice':'🌾 Foice';if(sickle)say('Arraste por cima do milho maduro.')};
@@ -216,7 +251,8 @@ let nv0=0;
 function frame(now){if(nv0&&nivel()>nv0){const novas=[...Object.values(REG).filter(r=>r.lv===nivel()).map(r=>r.n),...Object.keys(NV).filter(id=>NV[id]===nivel()&&!S.built.includes(id)).map(id=>obraDe(id).n)];say('Nível '+nivel()+'!'+(novas.length?' Liberado: '+novas.join(', '):''))}nv0=nivel();const dt=Math.min(.05,(now-last)/1000);last=now;
  // ao andar, a tela volta a acompanhar o personagem, sem pulo
  if(P.to&&cam&&!press){const k=Math.min(1,dt*3);cam.x+=(P.x-cam.x)*k;cam.y+=(P.y-cam.y)*k;if(Math.hypot(P.x-cam.x,P.y-cam.y)<40)cam=null}
- if(P.to){const dx=P.to.x-P.x,dy=P.to.y-P.y,d=Math.hypot(dx,dy),st=230*dt;if(d<=st){P.x=P.to.x;P.y=P.to.y;P.to=null;if(P.job)P.work=.7}else{P.x+=dx/d*st;P.y+=dy/d*st}}
+ if(P.to){const dx=P.to.x-P.x,dy=P.to.y-P.y,d=Math.hypot(dx,dy),st=300*dt;if(Math.abs(dx)>3)P.flip=dx<0;if(d>3)P.costas=dy<-.3*Math.abs(dx);P.anda=(P.anda||0)+Math.min(d,st);
+  if(d<=st){P.x=P.to.x;P.y=P.to.y;P.to=P.rota?.shift()||null;if(!P.to&&P.job)P.work=.7}else{P.x+=dx/d*st;P.y+=dy/d*st}}
  else if(P.work>0){P.work-=dt;if(P.work<=0){const j=P.job;P.job=null;j&&j()}}
  if(cv.width!==innerWidth||cv.height!==innerHeight){cv.width=innerWidth;cv.height=innerHeight}g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);const v=view();g.setTransform(v.s,0,0,v.s,v.ox,v.oy);
  const vx0=-v.ox/v.s-300,vx1=(innerWidth-v.ox)/v.s+300,vy0=-v.oy/v.s-100,vy1=(innerHeight-v.oy)/v.s+450,vis=o=>o.x>vx0&&o.x<vx1&&o.y>vy0&&o.y<vy1;
@@ -235,7 +271,9 @@ function frame(now){if(nv0&&nivel()>nv0){const novas=[...Object.values(REG).filt
  here(OFI).forEach(o=>L.push([o.y,()=>{const ok=S.built.includes(o.id);g.globalAlpha=ok?1:.35;sprite(o.id,o.x,o.y,260);g.globalAlpha=1;if(!ok){g.font='700 22px system-ui';g.textAlign='center';g.lineWidth=5;g.strokeStyle='#2b2016';g.fillStyle='#fff';const t=nivel()<NV[o.id]?'🔒 Nível '+NV[o.id]:'🏗️ Construir';g.strokeText(t,o.x,o.y-70);g.fillText(t,o.x,o.y-70)}}]));
  Object.values(BOAT).forEach(bt=>L.push([bt.y,()=>sprite('jangada',bt.x,bt.y+Math.sin(now/600)*5,190)]));
  S.dec.forEach(d=>L.push([d.y,()=>sprite(d.id,d.x,d.y,DECO.find(x=>x[0]===d.id)[3])]));
- L.push([P.y,()=>{let f=P.to?(Math.floor(now/160)%2?'_anda1':'_anda2'):P.work>0?'_acao':'_parado';f=(img[S.av+f]?S.av:'aluno')+f;sprite(f,P.x,P.y-(P.to?Math.abs(Math.sin(now/110))*6:Math.sin(now/500)*1.5),78,{flip:P.flip})}]);
+ L.push([P.y,()=>{const sh=img[S.av+(P.costas?'_costas':'_frente')];
+  if(P.to&&sh){const n=6,q=Math.floor(P.anda/26)%n,cw=sh.width/n,alt=ALT,larg=alt*cw/sh.height;g.save();g.translate(P.x,P.y);if(P.flip)g.scale(-1,1);g.drawImage(sh,q*cw,0,cw,sh.height,-larg/2,-alt,larg,alt);g.restore();return}
+  let f=P.work>0?'_acao':'_parado';f=(img[S.av+f]?S.av:'aluno')+f;sprite(f,P.x,P.y-Math.sin(now/500)*1.5,78,{flip:P.flip})}]);
  L.sort((a,b)=>a[0]-b[0]).forEach(a=>a[1]());
  for(const c of NUVENS)if(locked(c.r)&&vis(c))sprite('nevoa',c.x+Math.sin(now/2500+c.y)*14,c.y+90,c.w);
  for(const r in PLACA)if(locked(r)){const[x,y]=PLACA[r];g.font='700 52px system-ui';g.textAlign='center';g.lineWidth=12;g.strokeStyle='#fdf1d3';g.fillStyle='#2b2016';for(const[t,dy]of[['🔒 '+REG[r].n,0],['Abre no nível '+REG[r].lv,66]]){g.strokeText(t,x,y+dy);g.fillText(t,x,y+dy)}}
@@ -244,6 +282,7 @@ function frame(now){if(nv0&&nivel()>nv0){const novas=[...Object.values(REG).filt
  fly=fly.filter(f=>{f.a+=dt;const k=Math.max(0,f.a-.4)*3;f.x+=f.vx*dt*(1-Math.min(1,k))+(90-f.x)*Math.min(1,k*dt*8);f.y+=f.vy*dt*(1-Math.min(1,k))+(25-f.y)*Math.min(1,k*dt*8);f.vy+=500*dt;
   if(img.moeda)g.drawImage(img.moeda,f.x-16,f.y-16,32,32);else{g.font='24px system-ui';g.fillText('⭐',f.x,f.y)}return f.a<1.3});
  $('#hud').replaceChildren(...[`📍 ${REG[S.reg].n}`,`💎 ${S.cr.length}/6`,`⚡ ${S.en}/30`,`🪙 ${S.coin}`,`⭐ Nível ${nivel()} (${S.star%15}/15)`,...['milho','feijao','mandioca','ovo'].filter(k=>k==='milho'||S[k]).map(k=>ICO[k]+' '+S[k]),`🪵 ${S.mad}`,`🪨 ${S.ped}`].map(t=>{const e=document.createElement('div');e.className='p';e.textContent=t;return e}));
+ $('#obj').textContent='🎯 '+objetivo().t;
  if(!warned&&now-t0>20*60000){warned=true;box('Hora da pausa',['Vocês já jogaram 20 minutos. Descansem os olhos!'])}
  requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
