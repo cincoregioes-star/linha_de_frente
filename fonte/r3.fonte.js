@@ -208,7 +208,7 @@ function poeCamera(x,y,zm){if(!camera)return;const w=innerWidth,h=innerHeight;if
 function chao(px,py){ray.setFromCamera(new T.Vector2(px/innerWidth*2-1,-py/innerHeight*2+1),camera);const p=ray.ray.intersectPlane(plano,tmp);return p?{x:p.x*U+WW/2,y:p.z*U/KZ+HH/2}:{x:0,y:0}}
 function tela(x,y,alt=0){tmp.set(X(x),alt,Z(y)).project(camera);return{x:(tmp.x+1)/2*innerWidth,y:(1-tmp.y)/2*innerHeight,v:tmp.z<1&&Math.abs(tmp.x)<1.1&&Math.abs(tmp.y)<1.1}}
 // objeto em cima do qual a pessoa tocou (considera a altura, não só o chão)
-function sobre(px,py,itens){let m=null,md=1;for(const it of itens){const a=tela(it.x,it.y,0),b=tela(it.x,it.y,it.alt),r=Math.max(18,Math.abs(tela(it.x+it.r,it.y).x-a.x));
+function sobre(px,py,itens){let m=null,md=1;for(const it of itens){const a=tela(it.x,it.y,0),b=tela(it.x,it.y,it.alt);if(!a.v&&!b.v)continue;const r=Math.max(18,Math.abs(tela(it.x+it.r,it.y).x-a.x));
   const dy=b.y-a.y,dx=b.x-a.x,l2=dx*dx+dy*dy||1,k=Math.max(0,Math.min(1,((px-a.x)*dx+(py-a.y)*dy)/l2)),d=Math.hypot(px-a.x-dx*k,py-a.y-dy*k)/r;if(d<md){md=d;m=it}}return m}
 
 async function inicia(canvas,jogo,prog){G=jogo;ren=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});ren.setPixelRatio(Math.min(devicePixelRatio||1,1.6));ren.setSize(innerWidth,innerHeight);
