@@ -1,0 +1,4 @@
+Modelos 3D gratuitos, licença CC0 (domínio público). Autor: Quaternius (https://quaternius.com).
+- Vaca, cavalo, jumento, alpaca, cachorro, plantas, árvores, estábulo, feno e carroça: cópias em github.com/trebeljahr/quaternius-showcase (LICENSES.md declara CC0).
+- Porco e ovelha: cópias em github.com/gfxfundamentals/threejsfundamentals (animais creditados a Quaternius, CC0 em opengameart.org).
+- Galinha e pintinho: cópias em github.com/chongdashu/vibejam-starter-pack (o repositório associa os modelos a Quaternius, sem licença por arquivo).

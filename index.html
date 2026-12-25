@@ -26,7 +26,7 @@ dialog button{display:block;width:100%;margin-top:8px}dialog label{display:block
 <div class="lado" id="dre"><button class="r" id="bF">🌾<small>Foice</small></button><button class="r" id="bO">🏗️<small>Obras</small></button><button class="r" id="bMenu">🎒<small>Mais</small></button></div>
 <div id="load">Carregando a vila... <span id="pct">0%</span></div>
 <dialog id="d"></dialog>
-<script src="mapa.js"></script><script src="r3.js?v=3"></script>
+<script src="mapa.js"></script><script src="r3.js?v=4"></script>
 <script>
 const $=s=>document.querySelector(s),cv=$('#o'),g=cv.getContext('2d');
 const NAMES=['moeda','farinha','queijo','bolo','renda','cocada'];
@@ -97,10 +97,16 @@ const CULT={milho:{lv:1,t:20,p:4,f:fases('milho')},alface:{lv:1,t:15,p:3,f:fases
  cenoura:{lv:2,t:25,p:5,f:['couve1','couve1','cenoura3']},couve:{lv:2,t:25,p:5,f:fases('couve')},flores:{lv:2,t:30,p:6,f:fases('flores')},
  tomate:{lv:3,t:35,p:7,f:fases('tomate')},abobora:{lv:3,t:45,p:9,f:fases('abobora')},morango:{lv:4,t:40,p:9,f:fases('morango')},trigo:{lv:4,t:35,p:7,f:['lavanda1','milho1','trigo3']},
  maracuja:{lv:5,t:50,p:11,f:fases('maracuja')},lavanda:{lv:6,t:60,p:12,f:fases('lavanda')}};
-// enfeites da fazenda: desenho, x, y, largura
-const CENA=[['celeiro',600,640,330],['silo',830,700,170],['curral',520,1150,360],['chiqueiro',520,930,300],['galinheiro',1490,1300,250],['espantalho',1585,1110,85],['trator',900,1530,190],['arvore',330,1000,140],['laranjeira',2300,1380,0],['caju2',330,1350,0]].filter(c=>c[3]);
+// construções da fazenda: peça, x, y, largura
+const CENA=[['estabulo',620,590,330],['silo',870,660,130],['galinheiro',1420,1270,100],['espantalho',1585,1110,70],['carroca',880,1440,90],['arvore',330,1000,140],['laranjeira',2300,1380,110],['cajueiro',330,1350,140],['feno',800,760,50],['feno',850,790,45]];
+// cercados: centro, tamanho, bicho que produz (define o nível) e quem mora dentro
+const CERC=[{a:'vaca',x:560,y:1260,w:330,h:190,b:[['Cow',2]]},{a:'porco',x:560,y:1030,w:290,h:160,b:[['Pig',3]]},{a:'ovelha',x:540,y:830,w:300,h:160,b:[['Sheep',3]]},
+ {a:'coelho',x:1900,y:820,w:260,h:140,b:[['Alpaca',2]]},{a:'cabra',x:900,y:2350,w:340,h:200,b:[['Cow',2]]},{a:'pato',x:3550,y:2230,w:270,h:170,b:[['Chicken',4],['Chick',3]]},
+ {a:'',x:1260,y:1325,w:170,h:105,b:[['Chicken',1],['Chick',2]]},{a:'',x:1120,y:1535,w:330,h:180,b:[['Horse',1],['Donkey',1]]}];
+// só o cachorro anda solto
+const SOLTOS=[['ShibaInu',1150,990]];
 while(S.plots.length<plots.length)S.plots.push(0);
-const mural={x:1050,y:880},hen={x:1250,y:1280},prof={x:1350,y:700};
+const mural={x:1050,y:880},hen={x:1260,y:1325},prof={x:1350,y:700};
 const ALT=140;
 const P={x:1250,y:900,to:null,job:null,work:0,flip:false};
 const LBL={milho:'milho',mandioca:'mandioca',feijao:'feijão',alface:'alface',cenoura:'cenoura',couve:'couve',flores:'flores',tomate:'tomate',abobora:'abóbora',morango:'morango',trigo:'trigo',maracuja:'maracujá',lavanda:'lavanda',ovo:'ovo',leite:'leite',la:'lã',mel:'mel',adubo:'adubo',caju:'caju',laranja:'laranja',coco:'coco',peixe:'peixe',mad:'madeira',ped:'pedra',farinha:'farinha',queijo:'queijo',bolo:'bolo de milho',renda:'renda',cocada:'cocada'};
@@ -123,15 +129,13 @@ const OFI=[
 // bichos e árvores que produzem (eat nulo: não precisa alimentar); lv é o nível em que aparecem
 const ANI=[{id:'vaca',n:'Vaca',r:'vila',lv:1,x:560,y:1270,eat:'milho',q:2,out:'leite',g:2,s:'vaca',w:170},
  {id:'porco',n:'Porco',r:'vila',lv:2,x:560,y:1010,eat:'alface',q:2,out:'adubo',g:2,s:'porco',w:120},
- {id:'coelho',n:'Coelho',r:'vila',lv:2,x:1900,y:870,eat:'cenoura',q:1,out:'energia',g:6,s:'coelho2',w:60},
+ {id:'coelho',n:'Alpaca',r:'vila',lv:2,x:1900,y:870,eat:'cenoura',q:1,out:'energia',g:6,s:'coelho2',w:60},
  {id:'ovelha',n:'Ovelha',r:'vila',lv:3,x:430,y:790,eat:'couve',q:2,out:'la',g:1,s:'carneiro',w:140},
  {id:'abelha',n:'Colmeia',r:'vila',lv:4,x:2130,y:1330,eat:'flores',q:2,out:'mel',g:1,s:'abelhas',w:130,parado:true},
  {id:'laranjeira',n:'Laranjeira',r:'vila',lv:1,x:2130,y:1130,out:'laranja',g:3,s:'laranjeira',w:140,parado:true},
  {id:'cajueiro',n:'Cajueiro',r:'vila',lv:1,x:800,y:450,out:'caju',g:3,s:'caju2',w:170,parado:true},
- {id:'cabra',n:'Cabras',r:'sertao',lv:4,x:900,y:2350,eat:'mandioca',q:1,out:'leite',g:1,s:'cabras',w:280,parado:true},
- {id:'pato',n:'Patos',r:'fontes',lv:6,x:3550,y:2230,eat:'feijao',q:1,out:'ovo',g:2,s:'patos',w:260,parado:true}];
-// bichos soltos, só de companhia
-const SOLTOS=[['cachorro',1150,990,80],['gato',1180,620,62],['cavalo',760,1600,170],['pavao',1720,640,110],['galinha',1000,780,55],['galinha',1400,1200,55],['galinha',750,850,55]];
+ {id:'cabra',n:'Vacas do sertão',r:'sertao',lv:4,x:900,y:2350,eat:'mandioca',q:1,out:'leite',g:1,s:'cabras',w:280,parado:true},
+ {id:'pato',n:'Galinhas caipiras',r:'fontes',lv:6,x:3550,y:2230,eat:'feijao',q:1,out:'ovo',g:2,s:'patos',w:260,parado:true}];
 const BOAT={praia:{x:4420,y:800},fontes:{x:4140,y:2120}};
 const DECO=[['flores','Canteiro de flores',10,70],['banco','Banco',15,90],['poste','Poste de luz',20,50],['catavento','Cata-vento',35,80],['coqueiro','Coqueiro',30,130]];
 let placing=null;
@@ -147,7 +151,7 @@ const CUSTO_E={tufo:1,mato:2,arbusto:2,tronco:3,mandacaru:4,arvore:5,carnauba:5,
 const TAM={tufo:80,mato:110,arbusto:120,tronco:125,mandacaru:105,arvore:185,carnauba:175,coqueiro:165,pedra:115,rochedo:170,mata:250};
 const ALL=MAPA.obj.map(([t,x,y],id)=>({id,t,x,y,c:CUSTO_E[t],r:regAt(x,y)})),here=a=>a;
 const locked=r=>nivel()<REG[r].lv;
-const LIMPO=[...LOTES.map(L=>[L.x-90,L.y-100,L.x+(L.c-1)*122+90,L.y+(L.l-1)*108+80]),...[...CENA.map(c=>[c[1],c[2],c[3]*.55+40]),...ANI.map(a=>[a.x,a.y,a.w*.55+50])].map(([x,y,r])=>[x-r,y-r,x+r,y+r*.7])];
+const LIMPO=[...CERC.map(c=>[c.x-c.w/2-50,c.y-c.h/2-50,c.x+c.w/2+50,c.y+c.h/2+60]),...LOTES.map(L=>[L.x-90,L.y-100,L.x+(L.c-1)*122+90,L.y+(L.l-1)*108+80]),...[...CENA.map(c=>[c[1],c[2],c[3]*.55+40]),...ANI.map(a=>[a.x,a.y,a.w*.55+50])].map(([x,y,r])=>[x-r,y-r,x+r,y+r*.7])];
 const noLimpo=(x,y)=>LIMPO.some(([a,b,c,d])=>x>a&&x<c&&y>b&&y<d);
 ALL.splice(0,ALL.length,...ALL.filter(o=>!noLimpo(o.x,o.y)));
 const has=c=>Object.entries(c).every(([k,n])=>S[k]>=n);
@@ -340,7 +344,7 @@ function frame(now){if(nv0&&nivel()>nv0){const novas=[...Object.values(REG).filt
  $('#obj').textContent=(S.en<3?'⚡ Energia acabando: toque em Desafio. ':'')+'🎯 '+objetivo().t;
  if(!warned&&now-t0>20*60000){warned=true;box('Hora da pausa',['Vocês já jogaram 20 minutos. Descansem os olhos!'])}
  requestAnimationFrame(frame)}
-R3.inicia($('#c'),{ALL,MAPA,builds,OFI,ANI,VIL,plots,mural,prof,hen,BOAT,REG,NUVENS,TAM,CULT,CENA,SOLTOS,LIMPO,temLote,nivel,sel:()=>sel,locked},f=>$('#pct').textContent=(f*100|0)+'%')
+R3.inicia($('#c'),{ALL,MAPA,builds,OFI,ANI,VIL,plots,mural,prof,hen,BOAT,REG,NUVENS,TAM,CULT,CENA,CERC,SOLTOS,LIMPO,temLote,nivel,sel:()=>sel,locked},f=>$('#pct').textContent=(f*100|0)+'%')
  .then(()=>{$('#load').remove();requestAnimationFrame(t=>{last=t;requestAnimationFrame(frame)})},e=>{console.error(e);$('#load').textContent='Não deu para carregar o 3D. Abra pelo link do jogo, num navegador atualizado.'});
 say('Arraste para olhar o mapa. Toque num lugar para ir até lá.');
 </script></body></html>
